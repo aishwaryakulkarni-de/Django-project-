@@ -231,6 +231,137 @@ class SchoolApiTests(APITestCase):
         self.course.refresh_from_db()
         self.assertIsNone(self.course.teacher_id)
 
+    def test_student_can_enroll_themselves(self):
+        self._login("alice", "AlicePass123")
+        response = self.client.post(
+            "/api/enrollments/",
+            {"course": self.course.id, "semester": "Spring", "year": 2026},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(response.data["student"], self.alice.id)
+        self.assertEqual(response.data["student_number"], "S1001")
+        self.assertEqual(response.data["course_code"], "CS101")
+
+    def test_student_cannot_enroll_another_student(self):
+        self._login("alice", "AlicePass123")
+        response = self.client.post(
+            "/api/enrollments/",
+            {
+                "student": self.bob.id,
+                "course": self.course.id,
+                "semester": "Spring",
+                "year": 2026,
+            },
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Enrollment.objects.filter(student=self.bob).exists())
+
+    def test_student_cannot_change_an_enrollment_or_record_a_grade(self):
+        enrollment = Enrollment.objects.create(
+            student=self.alice,
+            course=self.course,
+            semester="Fall",
+            year=2025,
+        )
+        self._login("alice", "AlicePass123")
+        changed = self.client.patch(
+            f"/api/enrollments/{enrollment.id}/",
+            {"semester": "Spring"},
+            format="json",
+        )
+        self.assertEqual(changed.status_code, status.HTTP_403_FORBIDDEN)
+
+        graded = self.client.post(
+            "/api/grades/",
+            {"enrollment": enrollment.id, "score": 95},
+            format="json",
+        )
+        self.assertEqual(graded.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertFalse(Grade.objects.filter(enrollment=enrollment).exists())
+
+    def test_student_can_drop_an_ungraded_enrollment_only(self):
+        open_enrollment = Enrollment.objects.create(
+            student=self.alice,
+            course=self.course,
+            semester="Spring",
+            year=2026,
+        )
+        graded_enrollment = Enrollment.objects.create(
+            student=self.alice,
+            course=self.calculus,
+            semester="Fall",
+            year=2025,
+        )
+        Grade.objects.create(enrollment=graded_enrollment, score="80.00")
+        bob_enrollment = Enrollment.objects.create(
+            student=self.bob,
+            course=self.course,
+            semester="Fall",
+            year=2025,
+        )
+
+        self._login("alice", "AlicePass123")
+        dropped = self.client.delete(f"/api/enrollments/{open_enrollment.id}/")
+        self.assertEqual(dropped.status_code, status.HTTP_204_NO_CONTENT)
+        self.assertFalse(Enrollment.objects.filter(pk=open_enrollment.id).exists())
+
+        blocked = self.client.delete(f"/api/enrollments/{graded_enrollment.id}/")
+        self.assertEqual(blocked.status_code, status.HTTP_403_FORBIDDEN)
+        self.assertTrue(Enrollment.objects.filter(pk=graded_enrollment.id).exists())
+
+        hidden = self.client.delete(f"/api/enrollments/{bob_enrollment.id}/")
+        self.assertEqual(hidden.status_code, status.HTTP_404_NOT_FOUND)
+        self.assertTrue(Enrollment.objects.filter(pk=bob_enrollment.id).exists())
+
+    def test_student_cannot_edit_their_record_or_another_students_record(self):
+        self._login("alice", "AlicePass123")
+        own = self.client.patch(
+            f"/api/students/{self.alice.id}/",
+            {"enrollment_year": 2025},
+            format="json",
+        )
+        self.assertEqual(own.status_code, status.HTTP_403_FORBIDDEN)
+
+        other = self.client.patch(
+            f"/api/students/{self.bob.id}/",
+            {"enrollment_year": 2025},
+            format="json",
+        )
+        self.assertEqual(other.status_code, status.HTTP_403_FORBIDDEN)
+        self.bob.refresh_from_db()
+        self.assertEqual(self.bob.enrollment_year, 2024)
+
+    def test_staff_still_enrolls_a_student_and_records_the_grade(self):
+        self._login("staff", "StaffPass123")
+        missing_student = self.client.post(
+            "/api/enrollments/",
+            {"course": self.course.id, "semester": "Fall", "year": 2026},
+            format="json",
+        )
+        self.assertEqual(missing_student.status_code, status.HTTP_400_BAD_REQUEST)
+
+        enrollment = self.client.post(
+            "/api/enrollments/",
+            {
+                "student": self.alice.id,
+                "course": self.course.id,
+                "semester": "Fall",
+                "year": 2026,
+            },
+            format="json",
+        )
+        self.assertEqual(enrollment.status_code, status.HTTP_201_CREATED)
+
+        grade = self.client.post(
+            "/api/grades/",
+            {"enrollment": enrollment.data["id"], "score": 88},
+            format="json",
+        )
+        self.assertEqual(grade.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(grade.data["letter"], "B")
+
     def test_course_search(self):
         self._login("alice", "AlicePass123")
         response = self.client.get("/api/courses/?search=calculus")

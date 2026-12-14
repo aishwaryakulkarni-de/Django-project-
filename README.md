@@ -44,7 +44,7 @@ academics/                Departments, teachers, courses, students, enrollments,
   models.py               The database tables
   serializers.py          Translate models to and from JSON
   views.py                The API actions
-  permissions.py          Staff may write. Students may read.
+  permissions.py          Staff may write. Students may read, enroll themselves, and drop an ungraded course.
   grading.py              Letter grades and GPA
   admin.py                The /admin/ screens
 templates/home.html       The page at /
@@ -91,10 +91,10 @@ Authorization: Bearer <access token>
 | GET, POST, PATCH, DELETE | `/api/departments/` | Read: any signed-in user. Write: staff. |
 | GET, POST, PATCH, DELETE | `/api/teachers/` | Read: any signed-in user. Write: staff. Filter with `?department=<id>`. |
 | GET, POST, PATCH, DELETE | `/api/courses/` | Same. Filter with `?department=<id>` or `?teacher=<id>`. A course may include `"teacher": <id>`. |
-| GET, POST, PATCH, DELETE | `/api/students/` | Students only see themselves. |
+| GET, POST, PATCH, DELETE | `/api/students/` | Students only see themselves. Only staff may create or edit a student. |
 | GET | `/api/students/me/` | The signed-in student's profile and GPA. |
-| GET, POST, PATCH, DELETE | `/api/enrollments/` | Students only see their own. Filter with `?student=` or `?course=`. |
-| GET, POST, PATCH, DELETE | `/api/grades/` | Students only see their own. Filter with `?letter=A`. |
+| GET, POST, PATCH, DELETE | `/api/enrollments/` | Students see their own. A student may enroll themselves and drop an ungraded enrollment. Staff may manage every enrollment. Filter with `?student=` or `?course=`. |
+| GET, POST, PATCH, DELETE | `/api/grades/` | Students only see their own. Only staff may create or change a grade. Filter with `?letter=A`. |
 | GET | `/api/grades/me/` | The signed-in student's grades. |
 
 Lists are paginated. Use `?page=2`, `?page_size=20` (max 50), `?search=calculus`, and `?ordering=code`.
@@ -193,8 +193,17 @@ POST that JSON to `/api/teachers/` with the admin token. Then assign the teacher
 
 PATCH `/api/courses/1/` with the admin token. A teacher from another department is rejected.
 
+### Student: enroll yourself
+
+With Alice's token, POST to `/api/enrollments/`. The student id can be omitted, and the API uses Alice's own profile.
+
+```json
+{ "course": 1, "semester": "Spring", "year": 2026 }
+```
+
+Alice may delete that enrollment while it has no grade. She cannot enroll Bob, change the enrollment, or create a grade.
+
 ## Ideas to try next
 
-- Let a student enroll themselves, but only staff record grades.
 - Add `django-filter` so you can filter grades with `?score_min=80`.
 - Turn on SimpleJWT's token blacklist if you want logout to invalidate a refresh token.

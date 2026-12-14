@@ -2,11 +2,12 @@ from django.db.models import Count, Prefetch
 from django.shortcuts import get_object_or_404
 from rest_framework import viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.response import Response
 
 from academics.models import Course, Department, Enrollment, Grade, Student, Teacher
-from academics.permissions import IsStaffOrReadOnly
+from academics.permissions import IsStaffOrReadOnly, IsStaffOrStudentEnrollment
 from academics.serializers import (
     CourseSerializer,
     DepartmentSerializer,
@@ -172,9 +173,39 @@ class StudentViewSet(viewsets.ModelViewSet):
 
 class EnrollmentViewSet(viewsets.ModelViewSet):
     serializer_class = EnrollmentSerializer
-    permission_classes = [IsStaffOrReadOnly]
+    permission_classes = [IsStaffOrStudentEnrollment]
     filter_backends = [OrderingFilter]
     ordering_fields = ["year", "semester"]
+
+    def create(self, request, *args, **kwargs):
+        data = request.data.copy()
+        # Unique-constraint validation requires a student id. A student may
+        # omit it, so fill in their own profile before validation.
+        if not request.user.is_staff and not data.get("student"):
+            profile = getattr(request.user, "student_profile", None)
+            if profile is not None:
+                data["student"] = profile.pk
+        serializer = self.get_serializer(data=data)
+        serializer.is_valid(raise_exception=True)
+        self.perform_create(serializer)
+        headers = self.get_success_headers(serializer.data)
+        return Response(serializer.data, status=201, headers=headers)
+
+    def perform_create(self, serializer):
+        user = self.request.user
+        if user.is_staff:
+            if serializer.validated_data.get("student") is None:
+                raise ValidationError({"student": "This field is required."})
+            serializer.save()
+            return
+
+        profile = getattr(user, "student_profile", None)
+        if profile is None:
+            raise PermissionDenied("This account has no student profile.")
+        requested = serializer.validated_data.get("student")
+        if requested is not None and requested.pk != profile.pk:
+            raise PermissionDenied("You can enroll only yourself.")
+        serializer.save(student=profile)
 
     def get_queryset(self):
         queryset = Enrollment.objects.select_related(
