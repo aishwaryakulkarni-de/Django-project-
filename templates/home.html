@@ -1,0 +1,49 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student Management System</title>
+  <link rel="stylesheet" href="{% static 'css/home.css' %}">
+</head>
+<body>
+  <main>
+    <p class="eyebrow">Django · REST framework · SQLite · JWT</p>
+    <h1>Student Management System</h1>
+    <p class="lead">
+      A small school API for learning Django. Departments offer courses.
+      Students enroll. Grades store a score, and the letter grade is calculated for you.
+    </p>
+
+    <div class="actions">
+      <a href="/api/">Open the API</a>
+      <a href="/admin/" class="secondary">Open the admin</a>
+    </div>
+
+    <section>
+      <h2>Demo logins</h2>
+      <p>Run <code>python manage.py seed_demo</code> once, then sign in with these accounts.</p>
+      <table>
+        <thead>
+          <tr><th>Role</th><th>Username</th><th>Password</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Admin</td><td>admin</td><td>AdminPass123</td></tr>
+          <tr><td>Student</td><td>alice</td><td>AlicePass123</td></tr>
+          <tr><td>Student</td><td>bob</td><td>BobPass12345</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section>
+      <h2>How a request is checked</h2>
+      <ol>
+        <li>Ask <code>POST /api/auth/token/</code> for an access token.</li>
+        <li>Send it as <code>Authorization: Bearer &lt;access&gt;</code>.</li>
+        <li>Staff can change records. Students can read their own.</li>
+      </ol>
+    </section>
+  </main>
+</body>
+</html>

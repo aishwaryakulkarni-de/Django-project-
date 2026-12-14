@@ -1,0 +1,181 @@
+# Student Management System
+
+A small Django project for learning how a real app is put together. It uses Django, Django REST Framework, SQLite, and JWT authentication.
+
+You can record departments, courses, students, enrollments, and grades. A score such as `92` is stored as the letter `A` automatically.
+
+## Run it
+
+From this folder:
+
+```powershell
+.\.venv\Scripts\python -m pip install -r requirements.txt
+.\.venv\Scripts\python manage.py migrate
+.\.venv\Scripts\python manage.py seed_demo
+.\.venv\Scripts\python manage.py runserver
+```
+
+Then open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
+
+| Role | Username | Password | What they can do |
+| --- | --- | --- | --- |
+| Admin | `admin` | `AdminPass123` | Create and edit every record. Also signs in at `/admin/`. |
+| Student | `alice` | `AlicePass123` | Read the catalog and her own student record, enrollments, and grades. |
+| Student | `bob` | `BobPass12345` | Same as Alice, but only his own records. Bob is enrolled in CS101 with no grade yet. |
+
+The virtual environment is already in `.venv`. If you are on a new machine, create it first with `python -m venv .venv`.
+
+Run the tests with:
+
+```powershell
+.\.venv\Scripts\python manage.py test
+```
+
+## Project map
+
+```text
+manage.py                 Django's command line
+config/                   Project settings, root URLs, home page
+  settings.py             SQLite, installed apps, JWT lifetimes
+  urls.py                 Sends each URL to the right app
+  pagination.py           10 rows per page
+accounts/                 Register, login token, "who am I"
+academics/                Departments, courses, students, enrollments, grades
+  models.py               The database tables
+  serializers.py          Translate models to and from JSON
+  views.py                The API actions
+  permissions.py          Staff may write. Students may read.
+  grading.py              Letter grades and GPA
+  admin.py                The /admin/ screens
+templates/home.html       The page at /
+static/css/home.css       Styles for that page
+db.sqlite3                Created by migrate. Not in git.
+```
+
+Django splits a project into **apps**. `accounts` answers "who is this person?" `academics` answers "what is this school record?" `config` only wires them together.
+
+## How the data connects
+
+```text
+Department
+   |-- Course
+   |-- Student ---- User (login)
+           |
+           Enrollment ---- Course
+                |
+                Grade (one score, letter is calculated)
+```
+
+- **Foreign key**: a course belongs to one department. A department has many courses.
+- **One-to-one**: a student has one login user, and an enrollment has at most one grade.
+- **PROTECT**: you cannot delete a department that still has courses. Django refuses instead of deleting the courses by accident.
+- **Unique constraint**: the same student cannot be enrolled twice in the same course in the same term.
+
+Letter cutoffs live in `academics/grading.py`: A from 90, B from 80, C from 70, D from 60, otherwise F. GPA is credit-weighted. Ungraded enrollments are left out.
+
+## API
+
+Every route except register and token requires a header:
+
+```http
+Authorization: Bearer <access token>
+```
+
+| Method | URL | Who |
+| --- | --- | --- |
+| POST | `/api/auth/register/` | Anyone. Creates a login, not a student profile. |
+| POST | `/api/auth/token/` | Anyone with a username and password. Returns `access` and `refresh`. |
+| POST | `/api/auth/token/refresh/` | Anyone with a refresh token. Returns a new access token. |
+| GET | `/api/auth/me/` | The signed-in user. |
+| GET, POST, PATCH, DELETE | `/api/departments/` | Read: any signed-in user. Write: staff. |
+| GET, POST, PATCH, DELETE | `/api/courses/` | Same. Filter with `?department=<id>`. |
+| GET, POST, PATCH, DELETE | `/api/students/` | Students only see themselves. |
+| GET | `/api/students/me/` | The signed-in student's profile and GPA. |
+| GET, POST, PATCH, DELETE | `/api/enrollments/` | Students only see their own. Filter with `?student=` or `?course=`. |
+| GET, POST, PATCH, DELETE | `/api/grades/` | Students only see their own. Filter with `?letter=A`. |
+| GET | `/api/grades/me/` | The signed-in student's grades. |
+
+Lists are paginated. Use `?page=2`, `?page_size=20` (max 50), `?search=calculus`, and `?ordering=code`.
+
+The browsable API at `/api/` is a built-in HTML form for trying routes. Log in at `/admin/` first if you want to click around without setting a token. API clients should use the Bearer token.
+
+### Get a token
+
+```powershell
+curl.exe -X POST http://127.0.0.1:8000/api/auth/token/ `
+  -H "Content-Type: application/json" `
+  -d "{\"username\": \"alice\", \"password\": \"AlicePass123\"}"
+```
+
+### Read Alice's profile
+
+```powershell
+curl.exe http://127.0.0.1:8000/api/students/me/ `
+  -H "Authorization: Bearer PASTE_ACCESS_TOKEN"
+```
+
+### Staff: add a department
+
+```powershell
+curl.exe -X POST http://127.0.0.1:8000/api/departments/ `
+  -H "Authorization: Bearer PASTE_ADMIN_ACCESS_TOKEN" `
+  -H "Content-Type: application/json" `
+  -d "{\"name\": \"Physics\", \"code\": \"phy\", \"description\": \"Mechanics and waves.\"}"
+```
+
+`phy` is stored as `PHY`.
+
+### Staff: add a student
+
+This creates the login and the student record together.
+
+```json
+{
+  "username": "cara",
+  "password": "CaraPass123",
+  "email": "cara@school.test",
+  "first_name": "Cara",
+  "last_name": "Diaz",
+  "student_number": "s1003",
+  "department": 1,
+  "enrollment_year": 2025
+}
+```
+
+POST that JSON to `/api/students/` with the admin token. Then enroll the student:
+
+```json
+{
+  "student": 3,
+  "course": 1,
+  "semester": "Fall",
+  "year": 2026
+}
+```
+
+POST to `/api/enrollments/`. Semester must be `Fall`, `Spring`, or `Summer`. Then record a grade:
+
+```json
+{ "enrollment": 1, "score": 85, "remarks": "Good midterm." }
+```
+
+POST to `/api/grades/`. The response includes `"letter": "B"`. You do not send the letter.
+
+## What each layer is for
+
+1. **Model** (`models.py`) describes a table and the rules that must always be true.
+2. **Migration** is the history of table changes. `migrate` applies it to `db.sqlite3`.
+3. **Serializer** checks incoming JSON and chooses which fields go out.
+4. **ViewSet** is the list, create, retrieve, update, and delete logic for one model.
+5. **Router** turns a ViewSet into URLs so you do not write each path by hand.
+6. **Permission** decides whether this user may do this action.
+7. **Admin** is Django's built-in back office. It uses the same models as the API.
+
+An access token lasts 60 minutes. A refresh token lasts 7 days. Send the refresh token to `/api/auth/token/refresh/` to get a new access token without asking for the password again.
+
+## Ideas to try next
+
+- Add a `Teacher` model and a foreign key from `Course` to the teacher.
+- Let a student enroll themselves, but only staff record grades.
+- Add `django-filter` so you can filter grades with `?score_min=80`.
+- Turn on SimpleJWT's token blacklist if you want logout to invalidate a refresh token.
