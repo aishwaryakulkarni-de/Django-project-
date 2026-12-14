@@ -2,8 +2,7 @@
 
 A small Django project for learning how a real app is put together. It uses Django, Django REST Framework, SQLite, and JWT authentication.
 
-You can record departments, courses, students, enrollments, and grades. A score such as `92` is stored as the letter `A` automatically.
-
+You can record departments, courses, students, enrollments, and grades.
 ## Run it
 
 From this folder:
