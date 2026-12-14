@@ -2,7 +2,7 @@ from django.contrib.auth.models import User
 from rest_framework import status
 from rest_framework.test import APITestCase
 
-from academics.models import Course, Department, Enrollment, Grade, Student
+from academics.models import Course, Department, Enrollment, Grade, Student, Teacher
 
 
 class SchoolApiTests(APITestCase):
@@ -164,6 +164,72 @@ class SchoolApiTests(APITestCase):
             format="json",
         )
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_student_can_read_but_not_create_a_teacher(self):
+        Teacher.objects.create(
+            name="Meera Shah",
+            email="meera.shah@school.test",
+            department=self.cs,
+        )
+        self._login("alice", "AlicePass123")
+        listing = self.client.get("/api/teachers/")
+        self.assertEqual(listing.status_code, status.HTTP_200_OK)
+        self.assertEqual(listing.data["count"], 1)
+        self.assertEqual(listing.data["results"][0]["name"], "Meera Shah")
+
+        created = self.client.post(
+            "/api/teachers/",
+            {
+                "name": "Arun Iyer",
+                "email": "arun.iyer@school.test",
+                "department": self.math.id,
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_staff_creates_a_teacher_and_assigns_them_to_a_course(self):
+        self._login("staff", "StaffPass123")
+        created = self.client.post(
+            "/api/teachers/",
+            {
+                "name": "Meera Shah",
+                "email": "meera.shah@school.test",
+                "department": self.cs.id,
+            },
+            format="json",
+        )
+        self.assertEqual(created.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(created.data["department_code"], "CS")
+        self.assertEqual(created.data["course_count"], 0)
+
+        assigned = self.client.patch(
+            f"/api/courses/{self.course.id}/",
+            {"teacher": created.data["id"]},
+            format="json",
+        )
+        self.assertEqual(assigned.status_code, status.HTTP_200_OK)
+        self.assertEqual(assigned.data["teacher"], created.data["id"])
+        self.assertEqual(assigned.data["teacher_name"], "Meera Shah")
+
+        detail = self.client.get(f"/api/teachers/{created.data['id']}/")
+        self.assertEqual(detail.data["course_count"], 1)
+
+    def test_teacher_from_another_department_is_rejected(self):
+        teacher = Teacher.objects.create(
+            name="Arun Iyer",
+            email="arun.iyer@school.test",
+            department=self.math,
+        )
+        self._login("staff", "StaffPass123")
+        response = self.client.patch(
+            f"/api/courses/{self.course.id}/",
+            {"teacher": teacher.id},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.course.refresh_from_db()
+        self.assertIsNone(self.course.teacher_id)
 
     def test_course_search(self):
         self._login("alice", "AlicePass123")

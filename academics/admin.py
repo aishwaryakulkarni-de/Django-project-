@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from academics.models import Course, Department, Enrollment, Grade, Student
+from academics.models import Course, Department, Enrollment, Grade, Student, Teacher
 
 
 class CourseInline(admin.TabularInline):
@@ -8,18 +8,30 @@ class CourseInline(admin.TabularInline):
     extra = 0
 
 
+class TeacherInline(admin.TabularInline):
+    model = Teacher
+    extra = 0
+
+
 @admin.register(Department)
 class DepartmentAdmin(admin.ModelAdmin):
     list_display = ("code", "name")
     search_fields = ("code", "name")
-    inlines = [CourseInline]
+    inlines = [TeacherInline, CourseInline]
+
+
+@admin.register(Teacher)
+class TeacherAdmin(admin.ModelAdmin):
+    list_display = ("name", "email", "department")
+    list_filter = ("department",)
+    search_fields = ("name", "email", "department__code", "department__name")
 
 
 @admin.register(Course)
 class CourseAdmin(admin.ModelAdmin):
-    list_display = ("code", "title", "credits", "department")
-    list_filter = ("department", "credits")
-    search_fields = ("code", "title")
+    list_display = ("code", "title", "credits", "department", "teacher")
+    list_filter = ("department", "credits", "teacher")
+    search_fields = ("code", "title", "teacher__name")
 
 
 @admin.register(Student)

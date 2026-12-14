@@ -1,6 +1,7 @@
 from decimal import Decimal
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 
@@ -25,13 +26,38 @@ class Department(models.Model):
         return f"{self.code} — {self.name}"
 
 
+class Teacher(models.Model):
+    """A teacher who belongs to one department and may teach its courses."""
+
+    name = models.CharField(max_length=120)
+    email = models.EmailField(unique=True)
+    department = models.ForeignKey(
+        Department,
+        on_delete=models.PROTECT,
+        related_name="teachers",
+    )
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
 class Course(models.Model):
-    """A course offered by one department."""
+    """A course offered by one department, optionally taught by one teacher."""
 
     department = models.ForeignKey(
         Department,
         on_delete=models.PROTECT,
         related_name="courses",
+    )
+    teacher = models.ForeignKey(
+        Teacher,
+        on_delete=models.PROTECT,
+        related_name="courses",
+        null=True,
+        blank=True,
     )
     code = models.CharField(max_length=20, unique=True)
     title = models.CharField(max_length=200)
@@ -43,6 +69,17 @@ class Course(models.Model):
 
     class Meta:
         ordering = ["code"]
+
+    def clean(self):
+        super().clean()
+        if (
+            self.teacher_id
+            and self.department_id
+            and self.teacher.department_id != self.department_id
+        ):
+            raise ValidationError(
+                {"teacher": "The teacher must belong to the same department as the course."}
+            )
 
     def save(self, *args, **kwargs):
         self.code = self.code.strip().upper()

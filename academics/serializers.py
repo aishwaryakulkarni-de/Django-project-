@@ -4,7 +4,7 @@ from django.db import IntegrityError
 from rest_framework import serializers
 
 from academics.grading import gpa_for_enrollments
-from academics.models import Course, Department, Enrollment, Grade, Student
+from academics.models import Course, Department, Enrollment, Grade, Student, Teacher
 
 
 class DepartmentSerializer(serializers.ModelSerializer):
@@ -19,9 +19,28 @@ class DepartmentSerializer(serializers.ModelSerializer):
         return value.strip().upper()
 
 
+class TeacherSerializer(serializers.ModelSerializer):
+    department_name = serializers.CharField(source="department.name", read_only=True)
+    department_code = serializers.CharField(source="department.code", read_only=True)
+    course_count = serializers.IntegerField(read_only=True)
+
+    class Meta:
+        model = Teacher
+        fields = [
+            "id",
+            "name",
+            "email",
+            "department",
+            "department_code",
+            "department_name",
+            "course_count",
+        ]
+
+
 class CourseSerializer(serializers.ModelSerializer):
     department_name = serializers.CharField(source="department.name", read_only=True)
     department_code = serializers.CharField(source="department.code", read_only=True)
+    teacher_name = serializers.CharField(source="teacher.name", read_only=True, allow_null=True)
 
     class Meta:
         model = Course
@@ -34,10 +53,28 @@ class CourseSerializer(serializers.ModelSerializer):
             "department",
             "department_code",
             "department_name",
+            "teacher",
+            "teacher_name",
         ]
 
     def validate_code(self, value):
         return value.strip().upper()
+
+    def validate(self, attrs):
+        department = attrs.get("department", getattr(self.instance, "department", None))
+        if "teacher" in attrs:
+            teacher = attrs["teacher"]
+        else:
+            teacher = getattr(self.instance, "teacher", None)
+        if (
+            teacher is not None
+            and department is not None
+            and teacher.department_id != department.id
+        ):
+            raise serializers.ValidationError(
+                {"teacher": "The teacher must belong to the same department as the course."}
+            )
+        return attrs
 
 
 class StudentSerializer(serializers.ModelSerializer):

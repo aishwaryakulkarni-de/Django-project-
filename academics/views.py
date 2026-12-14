@@ -5,11 +5,12 @@ from rest_framework.decorators import action
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.response import Response
 
-from academics.models import Course, Department, Enrollment, Grade, Student
+from academics.models import Course, Department, Enrollment, Grade, Student, Teacher
 from academics.permissions import IsStaffOrReadOnly
 from academics.serializers import (
     CourseSerializer,
     DepartmentSerializer,
+    TeacherSerializer,
     EnrollmentSerializer,
     GradeSerializer,
     StudentSerializer,
@@ -57,18 +58,56 @@ class DepartmentViewSet(viewsets.ModelViewSet):
         return Response(self.get_serializer(department).data)
 
 
+class TeacherViewSet(viewsets.ModelViewSet):
+    serializer_class = TeacherSerializer
+    permission_classes = [IsStaffOrReadOnly]
+    filter_backends = [SearchFilter, OrderingFilter]
+    search_fields = ["name", "email", "department__name", "department__code"]
+    ordering_fields = ["name", "email"]
+
+    def get_queryset(self):
+        queryset = (
+            Teacher.objects.select_related("department")
+            .annotate(course_count=Count("courses", distinct=True))
+            .order_by("name")
+        )
+        department = self.request.query_params.get("department")
+        if department:
+            queryset = queryset.filter(department_id=department)
+        return queryset
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        teacher = serializer.save()
+        teacher = self.get_queryset().get(pk=teacher.pk)
+        return Response(self.get_serializer(teacher).data, status=201)
+
+    def update(self, request, *args, **kwargs):
+        partial = kwargs.pop("partial", False)
+        instance = self.get_object()
+        serializer = self.get_serializer(instance, data=request.data, partial=partial)
+        serializer.is_valid(raise_exception=True)
+        teacher = serializer.save()
+        teacher = self.get_queryset().get(pk=teacher.pk)
+        return Response(self.get_serializer(teacher).data)
+
+
 class CourseViewSet(viewsets.ModelViewSet):
     serializer_class = CourseSerializer
     permission_classes = [IsStaffOrReadOnly]
     filter_backends = [SearchFilter, OrderingFilter]
-    search_fields = ["code", "title", "department__name", "department__code"]
+    search_fields = ["code", "title", "department__name", "department__code", "teacher__name"]
     ordering_fields = ["code", "title", "credits"]
 
     def get_queryset(self):
-        queryset = Course.objects.select_related("department")
+        queryset = Course.objects.select_related("department", "teacher")
         department = self.request.query_params.get("department")
+        teacher = self.request.query_params.get("teacher")
         if department:
             queryset = queryset.filter(department_id=department)
+        if teacher:
+            queryset = queryset.filter(teacher_id=teacher)
         return queryset
 
 

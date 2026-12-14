@@ -2,7 +2,8 @@
 
 A small Django project for learning how a real app is put together. It uses Django, Django REST Framework, SQLite, and JWT authentication.
 
-You can record departments, courses, students, enrollments, and grades.
+You can record departments, teachers, courses, students, enrollments, and grades. A score such as `92` is stored as the letter `A` automatically.
+
 ## Run it
 
 From this folder:
@@ -39,7 +40,7 @@ config/                   Project settings, root URLs, home page
   urls.py                 Sends each URL to the right app
   pagination.py           10 rows per page
 accounts/                 Register, login token, "who am I"
-academics/                Departments, courses, students, enrollments, grades
+academics/                Departments, teachers, courses, students, enrollments, grades
   models.py               The database tables
   serializers.py          Translate models to and from JSON
   views.py                The API actions
@@ -57,7 +58,8 @@ Django splits a project into **apps**. `accounts` answers "who is this person?" 
 
 ```text
 Department
-   |-- Course
+   |-- Teacher
+   |-- Course ---- Teacher
    |-- Student ---- User (login)
            |
            Enrollment ---- Course
@@ -65,7 +67,7 @@ Department
                 Grade (one score, letter is calculated)
 ```
 
-- **Foreign key**: a course belongs to one department. A department has many courses.
+- **Foreign key**: a course belongs to one department. A department has many courses. A teacher belongs to one department, and a course may point at one teacher from that same department.
 - **One-to-one**: a student has one login user, and an enrollment has at most one grade.
 - **PROTECT**: you cannot delete a department that still has courses. Django refuses instead of deleting the courses by accident.
 - **Unique constraint**: the same student cannot be enrolled twice in the same course in the same term.
@@ -87,7 +89,8 @@ Authorization: Bearer <access token>
 | POST | `/api/auth/token/refresh/` | Anyone with a refresh token. Returns a new access token. |
 | GET | `/api/auth/me/` | The signed-in user. |
 | GET, POST, PATCH, DELETE | `/api/departments/` | Read: any signed-in user. Write: staff. |
-| GET, POST, PATCH, DELETE | `/api/courses/` | Same. Filter with `?department=<id>`. |
+| GET, POST, PATCH, DELETE | `/api/teachers/` | Read: any signed-in user. Write: staff. Filter with `?department=<id>`. |
+| GET, POST, PATCH, DELETE | `/api/courses/` | Same. Filter with `?department=<id>` or `?teacher=<id>`. A course may include `"teacher": <id>`. |
 | GET, POST, PATCH, DELETE | `/api/students/` | Students only see themselves. |
 | GET | `/api/students/me/` | The signed-in student's profile and GPA. |
 | GET, POST, PATCH, DELETE | `/api/enrollments/` | Students only see their own. Filter with `?student=` or `?course=`. |
@@ -172,9 +175,26 @@ POST to `/api/grades/`. The response includes `"letter": "B"`. You do not send t
 
 An access token lasts 60 minutes. A refresh token lasts 7 days. Send the refresh token to `/api/auth/token/refresh/` to get a new access token without asking for the password again.
 
+### Staff: add a teacher
+
+```json
+{
+  "name": "Meera Shah",
+  "email": "meera.shah@school.test",
+  "department": 1
+}
+```
+
+POST that JSON to `/api/teachers/` with the admin token. Then assign the teacher to a course in the same department:
+
+```json
+{ "teacher": 1 }
+```
+
+PATCH `/api/courses/1/` with the admin token. A teacher from another department is rejected.
+
 ## Ideas to try next
 
-- Add a `Teacher` model and a foreign key from `Course` to the teacher.
 - Let a student enroll themselves, but only staff record grades.
 - Add `django-filter` so you can filter grades with `?score_min=80`.
 - Turn on SimpleJWT's token blacklist if you want logout to invalidate a refresh token.

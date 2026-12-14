@@ -1,11 +1,11 @@
 from django.contrib.auth.models import User
 from django.core.management.base import BaseCommand
 
-from academics.models import Course, Department, Enrollment, Grade, Student
+from academics.models import Course, Department, Enrollment, Grade, Student, Teacher
 
 
 class Command(BaseCommand):
-    help = "Load demo departments, courses, students, enrollments, and grades."
+    help = "Load demo departments, teachers, courses, students, enrollments, and grades."
 
     def handle(self, *args, **options):
         admin = self._user(
@@ -43,6 +43,9 @@ class Command(BaseCommand):
             "Calculus, algebra, and statistics.",
         )
 
+        meera = self._teacher("Meera Shah", "meera.shah@school.test", computer_science)
+        arun = self._teacher("Arun Iyer", "arun.iyer@school.test", mathematics)
+
         intro = self._course(
             computer_science,
             "CS101",
@@ -64,6 +67,9 @@ class Command(BaseCommand):
             3,
             "Limits, derivatives, and an introduction to integrals.",
         )
+        self._assign_teacher(intro, meera)
+        self._assign_teacher(structures, meera)
+        self._assign_teacher(calculus, arun)
 
         alice = self._student(alice_user, "S1001", computer_science, 2024)
         bob = self._student(bob_user, "S1002", mathematics, 2023)
@@ -99,6 +105,18 @@ class Command(BaseCommand):
             defaults={"name": name, "description": description},
         )
         return department
+
+    def _teacher(self, name, email, department):
+        teacher, _ = Teacher.objects.get_or_create(
+            email=email,
+            defaults={"name": name, "department": department},
+        )
+        return teacher
+
+    def _assign_teacher(self, course, teacher):
+        if course.teacher_id != teacher.id:
+            course.teacher = teacher
+            course.save(update_fields=["teacher"])
 
     def _course(self, department, code, title, credits, description):
         course, _ = Course.objects.get_or_create(
