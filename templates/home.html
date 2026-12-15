@@ -39,9 +39,11 @@
     <section>
       <h2>How a request is checked</h2>
       <ol>
-        <li>Ask <code>POST /api/auth/token/</code> for an access token.</li>
+        <li>Ask <code>POST /api/auth/token/</code> for an access token and a refresh token.</li>
         <li>Send it as <code>Authorization: Bearer &lt;access&gt;</code>.</li>
-        <li>Staff can change records. Students can read their own.</li>
+        <li>When access expires after 60 minutes, use <code>POST /api/auth/token/refresh/</code>.</li>
+        <li>Log out with <code>POST /api/auth/logout/</code> and the refresh token.</li>
+        <li>Staff can change records. Students can read their own and enroll.</li>
       </ol>
     </section>
   </main>

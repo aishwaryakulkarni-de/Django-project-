@@ -27,6 +27,7 @@ INSTALLED_APPS = [
     # Third-party
     "rest_framework",
     "django_filters",
+    "rest_framework_simplejwt.token_blacklist",
     # Local apps. Each app owns one area of the project.
     "accounts",
     "academics",
@@ -107,7 +108,12 @@ REST_FRAMEWORK = {
 }
 
 SIMPLE_JWT = {
+    # Access tokens are short-lived. After 60 minutes the API returns 401
+    # until the client asks /api/auth/token/refresh/ for a new access token.
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=60),
     "REFRESH_TOKEN_LIFETIME": timedelta(days=7),
     "AUTH_HEADER_TYPES": ("Bearer",),
+    # Refresh returns a new refresh token and blacklists the old one.
+    "ROTATE_REFRESH_TOKENS": True,
+    "BLACKLIST_AFTER_ROTATION": True,
 }

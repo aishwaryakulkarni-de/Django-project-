@@ -87,7 +87,8 @@ Authorization: Bearer <access token>
 | --- | --- | --- |
 | POST | `/api/auth/register/` | Anyone. Creates a login, not a student profile. |
 | POST | `/api/auth/token/` | Anyone with a username and password. Returns `access` and `refresh`. |
-| POST | `/api/auth/token/refresh/` | Anyone with a refresh token. Returns a new access token. |
+| POST | `/api/auth/token/refresh/` | Anyone with a refresh token. Returns a new access token and a new refresh token. The old refresh token is blacklisted. |
+| POST | `/api/auth/logout/` | Signed-in user. Send `{"refresh": "..."}` to blacklist that refresh token. |
 | GET | `/api/auth/me/` | The signed-in user. |
 | GET, POST, PATCH, DELETE | `/api/departments/` | Read: any signed-in user. Write: staff. |
 | GET, POST, PATCH, DELETE | `/api/teachers/` | Read: any signed-in user. Write: staff. Filter with `?department=<id>`. |
@@ -180,7 +181,7 @@ POST to `/api/grades/`. The response includes `"letter": "B"`. You do not send t
 6. **Permission** decides whether this user may do this action.
 7. **Admin** is Django's built-in back office. It uses the same models as the API.
 
-An access token lasts 60 minutes. A refresh token lasts 7 days. Send the refresh token to `/api/auth/token/refresh/` to get a new access token without asking for the password again.
+An access token lasts 60 minutes. A refresh token lasts 7 days. Send the refresh token to `/api/auth/token/refresh/` to get a new access token without asking for the password again. After refresh, the old refresh token is blacklisted. Call `POST /api/auth/logout/` with the refresh token to log out. An expired access token returns `401` until you refresh.
 
 ### Staff: add a teacher
 
@@ -220,6 +221,23 @@ curl.exe "http://127.0.0.1:8000/api/grades/?score_min=80" -H "Authorization: Bea
 curl.exe "http://127.0.0.1:8000/api/courses/?department=1" -H "Authorization: Bearer PASTE_TOKEN"
 ```
 
+### Refresh and logout
+
+```powershell
+# New access token from the refresh token
+curl.exe -X POST http://127.0.0.1:8000/api/auth/token/refresh/ `
+  -H "Content-Type: application/json" `
+  -d "{\"refresh\": \"PASTE_REFRESH_TOKEN\"}"
+
+# Logout: blacklist the refresh token (send a still-valid access token too)
+curl.exe -X POST http://127.0.0.1:8000/api/auth/logout/ `
+  -H "Authorization: Bearer PASTE_ACCESS_TOKEN" `
+  -H "Content-Type: application/json" `
+  -d "{\"refresh\": \"PASTE_REFRESH_TOKEN\"}"
+```
+
+After logout, the same refresh token can no longer create access tokens.
+
 ## Ideas to try next
 
-- Turn on SimpleJWT's token blacklist if you want logout to invalidate a refresh token.
+- Add a student HTML login page that shows the signed-in student's courses and grades.
