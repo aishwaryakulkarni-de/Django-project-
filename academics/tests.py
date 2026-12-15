@@ -368,3 +368,51 @@ class SchoolApiTests(APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(response.data["count"], 1)
         self.assertEqual(response.data["results"][0]["code"], "MATH101")
+
+    def test_course_filter_by_department(self):
+        self._login("alice", "AlicePass123")
+        response = self.client.get(f"/api/courses/?department={self.cs.id}")
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["count"], 1)
+        self.assertEqual(response.data["results"][0]["code"], "CS101")
+
+    def test_grade_filters_by_letter_and_score_min(self):
+        alice_cs = Enrollment.objects.create(
+            student=self.alice,
+            course=self.course,
+            semester="Fall",
+            year=2025,
+        )
+        alice_math = Enrollment.objects.create(
+            student=self.alice,
+            course=self.calculus,
+            semester="Fall",
+            year=2025,
+        )
+        bob_math = Enrollment.objects.create(
+            student=self.bob,
+            course=self.calculus,
+            semester="Fall",
+            year=2025,
+        )
+        Grade.objects.create(enrollment=alice_cs, score="92.00")
+        Grade.objects.create(enrollment=alice_math, score="78.50")
+        Grade.objects.create(enrollment=bob_math, score="88.00")
+
+        self._login("staff", "StaffPass123")
+        letter_a = self.client.get("/api/grades/?letter=A")
+        self.assertEqual(letter_a.status_code, status.HTTP_200_OK)
+        self.assertEqual(letter_a.data["count"], 1)
+        self.assertEqual(letter_a.data["results"][0]["letter"], "A")
+
+        high_scores = self.client.get("/api/grades/?score_min=80")
+        self.assertEqual(high_scores.status_code, status.HTTP_200_OK)
+        self.assertEqual(high_scores.data["count"], 2)
+        scores = sorted(row["score"] for row in high_scores.data["results"])
+        self.assertEqual(scores, [88.0, 92.0])
+
+        self._login("alice", "AlicePass123")
+        alice_high = self.client.get("/api/grades/?score_min=80")
+        self.assertEqual(alice_high.status_code, status.HTTP_200_OK)
+        self.assertEqual(alice_high.data["count"], 1)
+        self.assertEqual(alice_high.data["results"][0]["score"], 92.0)

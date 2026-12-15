@@ -26,6 +26,7 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     # Third-party
     "rest_framework",
+    "django_filters",
     # Local apps. Each app owns one area of the project.
     "accounts",
     "academics",
@@ -98,6 +99,9 @@ REST_FRAMEWORK = {
     ),
     "DEFAULT_PAGINATION_CLASS": "config.pagination.StandardPagination",
     "PAGE_SIZE": 10,
+    "DEFAULT_FILTER_BACKENDS": (
+        "django_filters.rest_framework.DjangoFilterBackend",
+    ),
     # Decimal scores are sent as JSON numbers (92.5) instead of strings.
     "COERCE_DECIMAL_TO_STRING": False,
 }

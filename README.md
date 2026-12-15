@@ -45,6 +45,7 @@ academics/                Departments, teachers, courses, students, enrollments,
   serializers.py          Translate models to and from JSON
   views.py                The API actions
   permissions.py          Staff may write. Students may read, enroll themselves, and drop an ungraded course.
+  filters.py              django-filter rules for courses and grades
   grading.py              Letter grades and GPA
   admin.py                The /admin/ screens
 templates/home.html       The page at /
@@ -90,14 +91,20 @@ Authorization: Bearer <access token>
 | GET | `/api/auth/me/` | The signed-in user. |
 | GET, POST, PATCH, DELETE | `/api/departments/` | Read: any signed-in user. Write: staff. |
 | GET, POST, PATCH, DELETE | `/api/teachers/` | Read: any signed-in user. Write: staff. Filter with `?department=<id>`. |
-| GET, POST, PATCH, DELETE | `/api/courses/` | Same. Filter with `?department=<id>` or `?teacher=<id>`. A course may include `"teacher": <id>`. |
+| GET, POST, PATCH, DELETE | `/api/courses/` | Same. Filter with django-filter: `?department=<id>` or `?teacher=<id>`. A course may include `"teacher": <id>`. |
 | GET, POST, PATCH, DELETE | `/api/students/` | Students only see themselves. Only staff may create or edit a student. |
 | GET | `/api/students/me/` | The signed-in student's profile and GPA. |
 | GET, POST, PATCH, DELETE | `/api/enrollments/` | Students see their own. A student may enroll themselves and drop an ungraded enrollment. Staff may manage every enrollment. Filter with `?student=` or `?course=`. |
-| GET, POST, PATCH, DELETE | `/api/grades/` | Students only see their own. Only staff may create or change a grade. Filter with `?letter=A`. |
+| GET, POST, PATCH, DELETE | `/api/grades/` | Students only see their own. Only staff may create or change a grade. Filter with django-filter: `?letter=A`, `?score_min=80`, `?student=<id>`, `?course=<id>`. |
 | GET | `/api/grades/me/` | The signed-in student's grades. |
 
 Lists are paginated. Use `?page=2`, `?page_size=20` (max 50), `?search=calculus`, and `?ordering=code`.
+
+Course and grade list filters use `django-filter` (`academics/filters.py`). Examples:
+
+- `/api/courses/?department=1`
+- `/api/grades/?letter=A`
+- `/api/grades/?score_min=80`
 
 The browsable API at `/api/` is a built-in HTML form for trying routes. Log in at `/admin/` first if you want to click around without setting a token. API clients should use the Bearer token.
 
@@ -203,7 +210,16 @@ With Alice's token, POST to `/api/enrollments/`. The student id can be omitted, 
 
 Alice may delete that enrollment while it has no grade. She cannot enroll Bob, change the enrollment, or create a grade.
 
+### Filter grades and courses
+
+With a staff token:
+
+```powershell
+curl.exe "http://127.0.0.1:8000/api/grades/?letter=A" -H "Authorization: Bearer PASTE_TOKEN"
+curl.exe "http://127.0.0.1:8000/api/grades/?score_min=80" -H "Authorization: Bearer PASTE_TOKEN"
+curl.exe "http://127.0.0.1:8000/api/courses/?department=1" -H "Authorization: Bearer PASTE_TOKEN"
+```
+
 ## Ideas to try next
 
-- Add `django-filter` so you can filter grades with `?score_min=80`.
 - Turn on SimpleJWT's token blacklist if you want logout to invalidate a refresh token.

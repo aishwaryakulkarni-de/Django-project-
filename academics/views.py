@@ -1,11 +1,13 @@
 from django.db.models import Count, Prefetch
 from django.shortcuts import get_object_or_404
+from django_filters.rest_framework import DjangoFilterBackend
 from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.filters import OrderingFilter, SearchFilter
 from rest_framework.response import Response
 
+from academics.filters import CourseFilter, GradeFilter
 from academics.models import Course, Department, Enrollment, Grade, Student, Teacher
 from academics.permissions import IsStaffOrReadOnly, IsStaffOrStudentEnrollment
 from academics.serializers import (
@@ -97,19 +99,15 @@ class TeacherViewSet(viewsets.ModelViewSet):
 class CourseViewSet(viewsets.ModelViewSet):
     serializer_class = CourseSerializer
     permission_classes = [IsStaffOrReadOnly]
-    filter_backends = [SearchFilter, OrderingFilter]
+    # DjangoFilterBackend reads CourseFilter. Search and ordering stay as before.
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filterset_class = CourseFilter
     search_fields = ["code", "title", "department__name", "department__code", "teacher__name"]
     ordering_fields = ["code", "title", "credits"]
 
     def get_queryset(self):
-        queryset = Course.objects.select_related("department", "teacher")
-        department = self.request.query_params.get("department")
-        teacher = self.request.query_params.get("teacher")
-        if department:
-            queryset = queryset.filter(department_id=department)
-        if teacher:
-            queryset = queryset.filter(teacher_id=teacher)
-        return queryset
+        # Department and teacher filters live in academics/filters.py now.
+        return Course.objects.select_related("department", "teacher")
 
 
 class StudentViewSet(viewsets.ModelViewSet):
@@ -227,7 +225,8 @@ class EnrollmentViewSet(viewsets.ModelViewSet):
 class GradeViewSet(viewsets.ModelViewSet):
     serializer_class = GradeSerializer
     permission_classes = [IsStaffOrReadOnly]
-    filter_backends = [SearchFilter, OrderingFilter]
+    filter_backends = [DjangoFilterBackend, SearchFilter, OrderingFilter]
+    filterset_class = GradeFilter
     search_fields = [
         "enrollment__student__student_number",
         "enrollment__course__code",
@@ -236,25 +235,17 @@ class GradeViewSet(viewsets.ModelViewSet):
     ordering_fields = ["score", "letter", "graded_at"]
 
     def get_queryset(self):
+        # Visibility stays here. letter, score_min, student, and course
+        # filters are declared in academics/filters.py.
         queryset = Grade.objects.select_related(
             "enrollment__student__user",
             "enrollment__course",
         )
-        queryset = _visible_to_student(
+        return _visible_to_student(
             queryset,
             self.request.user,
             "enrollment__student__user",
         )
-        student = self.request.query_params.get("student")
-        course = self.request.query_params.get("course")
-        letter = self.request.query_params.get("letter")
-        if student:
-            queryset = queryset.filter(enrollment__student_id=student)
-        if course:
-            queryset = queryset.filter(enrollment__course_id=course)
-        if letter:
-            queryset = queryset.filter(letter__iexact=letter)
-        return queryset
 
     @action(detail=False, methods=["get"])
     def me(self, request):
