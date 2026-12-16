@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block content %}
+<p class="eyebrow">Student portal</p>
+<h1>Student login</h1>
+<p class="lead">
+  Sign in with your student account. This page uses a browser session,
+  not a JWT token, and is separate from the staff admin site.
+</p>
+
+<section class="form-card">
+  <form method="post" action="{% url 'student_login' %}{% if request.GET.next %}?next={{ request.GET.next|urlencode }}{% endif %}">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <ul class="form-errors">
+        {% for error in form.non_field_errors %}
+          <li>{{ error }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    <label for="{{ form.username.id_for_label }}">Username</label>
+    {{ form.username }}
+    {% if form.username.errors %}
+      <p class="field-error">{{ form.username.errors.0 }}</p>
+    {% endif %}
+
+    <label for="{{ form.password.id_for_label }}">Password</label>
+    {{ form.password }}
+    {% if form.password.errors %}
+      <p class="field-error">{{ form.password.errors.0 }}</p>
+    {% endif %}
+
+    <button type="submit">Sign in</button>
+  </form>
+  <p class="hint">Demo student: <code>alice</code> / <code>AlicePass123</code></p>
+</section>
+{% endblock %}

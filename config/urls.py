@@ -10,6 +10,7 @@ admin.site.index_title = "School records"
 urlpatterns = [
     path("", home, name="home"),
     path("admin/", admin.site.urls),
+    path("student/", include("accounts.portal_urls")),
     path("api/auth/", include("accounts.urls")),
     path("api/", include("academics.urls")),
 ]

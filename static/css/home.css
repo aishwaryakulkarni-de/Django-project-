@@ -107,3 +107,110 @@ th {
   color: var(--muted);
   font-weight: 600;
 }
+
+.site-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  max-width: 52rem;
+  margin: 0 auto;
+  padding: 1.1rem 1.5rem 0;
+  font-family: "Segoe UI", sans-serif;
+}
+
+.site-header .brand {
+  color: var(--ink);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.site-header nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.site-header nav a,
+.site-header nav button {
+  color: var(--accent);
+  text-decoration: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.inline-form {
+  display: inline;
+  margin: 0;
+}
+
+.messages {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  background: #e7f4ef;
+  border: 1px solid #b7dccf;
+  border-radius: 8px;
+  font-family: "Segoe UI", sans-serif;
+}
+
+.form-card form {
+  display: grid;
+  gap: 0.55rem;
+  font-family: "Segoe UI", sans-serif;
+}
+
+.form-card label {
+  margin-top: 0.35rem;
+  font-size: 0.92rem;
+  color: var(--muted);
+}
+
+.form-card input {
+  width: 100%;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font: inherit;
+}
+
+.form-card button,
+.actions button {
+  margin-top: 0.75rem;
+  justify-self: start;
+  font-family: "Segoe UI", sans-serif;
+  background: var(--accent);
+  color: white;
+  border: 0;
+  border-radius: 6px;
+  padding: 0.7rem 1rem;
+  cursor: pointer;
+}
+
+.form-errors,
+.field-error {
+  margin: 0;
+  color: #9b1c1c;
+  font-family: "Segoe UI", sans-serif;
+}
+
+.form-errors {
+  padding-left: 1.1rem;
+}
+
+.hint {
+  margin: 1rem 0 0;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+@media (min-width: 720px) {
+  main {
+    max-width: 52rem;
+  }
+}

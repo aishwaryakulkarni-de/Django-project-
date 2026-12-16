@@ -88,6 +88,11 @@ STATICFILES_DIRS = [BASE_DIR / "static"]
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Browser session login for the student portal pages under /student/.
+LOGIN_URL = "student_login"
+LOGIN_REDIRECT_URL = "student_dashboard"
+LOGOUT_REDIRECT_URL = "student_login"
+
 REST_FRAMEWORK = {
     # JWT for API clients. Session auth lets you use the browsable API
     # after logging in at /admin/.

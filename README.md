@@ -20,8 +20,13 @@ Then open [http://127.0.0.1:8000/](http://127.0.0.1:8000/).
 | Role | Username | Password | What they can do |
 | --- | --- | --- | --- |
 | Admin | `admin` | `AdminPass123` | Create and edit every record. Also signs in at `/admin/`. |
-| Student | `alice` | `AlicePass123` | Read the catalog and her own student record, enrollments, and grades. |
-| Student | `bob` | `BobPass12345` | Same as Alice, but only his own records. Bob is enrolled in CS101 with no grade yet. |
+| Student | `alice` | `AlicePass123` | API token login, and the student portal at `/student/login/`. |
+| Student | `bob` | `BobPass12345` | Same as Alice. Bob is enrolled in CS101 with no grade yet. |
+
+Student browser pages (session login, not JWT):
+
+- [http://127.0.0.1:8000/student/login/](http://127.0.0.1:8000/student/login/)
+- [http://127.0.0.1:8000/student/](http://127.0.0.1:8000/student/) — courses and grades after login
 
 The virtual environment is already in `.venv`. If you are on a new machine, create it first with `python -m venv .venv`.
 
@@ -39,7 +44,10 @@ config/                   Project settings, root URLs, home page
   settings.py             SQLite, installed apps, JWT lifetimes
   urls.py                 Sends each URL to the right app
   pagination.py           10 rows per page
-accounts/                 Register, login token, "who am I"
+accounts/                 JWT auth plus the student HTML portal
+  portal_views.py         Session login, logout, and student dashboard
+  forms.py                Student login form
+  portal_urls.py          /student/login/, /student/, /student/logout/
 academics/                Departments, teachers, courses, students, enrollments, grades
   models.py               The database tables
   serializers.py          Translate models to and from JSON
@@ -48,12 +56,14 @@ academics/                Departments, teachers, courses, students, enrollments,
   filters.py              django-filter rules for courses and grades
   grading.py              Letter grades and GPA
   admin.py                The /admin/ screens
-templates/home.html       The page at /
-static/css/home.css       Styles for that page
+templates/                Home page, base layout, student login and dashboard
+static/css/home.css       Styles for the HTML pages
 db.sqlite3                Created by migrate. Not in git.
 ```
 
 Django splits a project into **apps**. `accounts` answers "who is this person?" `academics` answers "what is this school record?" `config` only wires them together.
+
+The student portal uses **session login** (cookies) and Django templates. The API still uses **JWT**. Staff keep using `/admin/`.
 
 ## How the data connects
 
@@ -238,6 +248,16 @@ curl.exe -X POST http://127.0.0.1:8000/api/auth/logout/ `
 
 After logout, the same refresh token can no longer create access tokens.
 
+### Student portal pages
+
+1. Open [http://127.0.0.1:8000/student/login/](http://127.0.0.1:8000/student/login/).
+2. Sign in as `alice` / `AlicePass123`.
+3. You are sent to `/student/`, which lists Alice's courses, teachers, scores, letters, and GPA.
+4. Use **Log out** in the header to end the browser session.
+
+Staff accounts such as `admin` cannot use this login. They belong on `/admin/`.
+
 ## Ideas to try next
 
-- Add a student HTML login page that shows the signed-in student's courses and grades.
+- Let a student enroll in a course from the HTML dashboard.
+- Add password change for the student portal.

@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+
+{% block content %}
+<p class="eyebrow">{{ student.department.code }} · {{ student.student_number }}</p>
+<h1>{{ student.user.get_full_name|default:student.user.username }}</h1>
+<p class="lead">
+  Your enrolled courses and grades.
+  {% if gpa is not None %}
+    Credit-weighted GPA: <strong>{{ gpa }}</strong>.
+  {% else %}
+    GPA appears after at least one graded course.
+  {% endif %}
+</p>
+
+<section>
+  <h2>Courses and grades</h2>
+  {% if enrollments %}
+    <table>
+      <thead>
+        <tr>
+          <th>Course</th>
+          <th>Teacher</th>
+          <th>Term</th>
+          <th>Credits</th>
+          <th>Score</th>
+          <th>Letter</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for enrollment in enrollments %}
+          <tr>
+            <td>
+              <strong>{{ enrollment.course.code }}</strong>
+              {{ enrollment.course.title }}
+            </td>
+            <td>{{ enrollment.course.teacher.name|default:"—" }}</td>
+            <td>{{ enrollment.semester }} {{ enrollment.year }}</td>
+            <td>{{ enrollment.course.credits }}</td>
+            <td>
+              {% if enrollment.grade %}
+                {{ enrollment.grade.score }}
+              {% else %}
+                —
+              {% endif %}
+            </td>
+            <td>
+              {% if enrollment.grade %}
+                {{ enrollment.grade.letter }}
+              {% else %}
+                Pending
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>You are not enrolled in any courses yet.</p>
+  {% endif %}
+</section>
+{% endblock %}
